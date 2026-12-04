@@ -1,5 +1,7 @@
 # Correlate
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24833527.svg)](https://doi.org/10.5281/zenodo.24833527)
+
 **Concept and development by Katia Al-Sawalha. © 2026. Research prototype, not for clinical use.**
 
 Correlate checks a pathology diagnosis against the patient's laboratory results before the report is signed out. It flags **mismatches** (for example a normal duodenal biopsy with a very high tTG-IgA) and **missing tests** (for example granulomas with no TB test), and suggests a comment for the pathologist. The pathologist makes every decision.
@@ -40,7 +42,9 @@ python3 -m http.server 8000
 
 ## Cite
 
-See `CITATION.cff`. A DOI will be added once this repository is archived on Zenodo.
+Al-Sawalha, K. (2026). *Correlate: pre-sign-out correlation of pathology diagnoses with laboratory results* (v0.1.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24833528
+
+To cite all versions, use the concept DOI [10.5281/zenodo.24833527](https://doi.org/10.5281/zenodo.24833527). See also `CITATION.cff`.
 
 ## License
 

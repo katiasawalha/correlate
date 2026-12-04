@@ -5,6 +5,8 @@ authors:
   - family-names: "Al-Sawalha"
     given-names: "Katia"
 version: "0.1.0"
+doi: "10.5281/zenodo.24833527"
+repository-code: "https://github.com/katiasawalha/correlate"
 date-released: "2026-12-04"
 abstract: "Research prototype that checks pathology diagnoses against laboratory results before sign-out, flags mismatches and missing tests, and stores each case as a de-identified coded record searchable in plain English. All data are synthetic."
 keywords: [pathology, laboratory medicine, clinical decision support, digital pathology, research registry]
