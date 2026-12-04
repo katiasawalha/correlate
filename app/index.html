@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correlate prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clinical sign-out tool, calm and exact
+   IDEA the pathologist's sign-out worklist with a correlation sheet clipped beside the report
+   PICTURE the live flag panel: mismatch / missing test / consistent, with evidence and a comment to paste
+   COLOUR white ground, haematoxylin violet band and type, eosin pink for mismatch, ochre for missing
+   TYPE IBM Plex Sans throughout, tabular figures for lab values
+   LAYOUT laptop: worklist | report + labs | flags; 720px: case strip on top, report | flags; phone: strip, flags, report */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15121f);--ink:light-dark(#1d1830,#ece9f5);--mute:light-dark(#5d5872,#a9a3bf);
+--line:light-dark(#e3e0ec,#2f2a42);--panel:light-dark(#f6f4fa,#1d1929);
+--hx:light-dark(#2e1f5e,#2a1d55);--hxink:#f2eeff;--hxsoft:light-dark(#e9e4f7,#2a2342);
+--eo:light-dark(#c8215d,#ff6f9f);--eosoft:light-dark(#fde8ef,#3b1726);
+--oc:light-dark(#9a5a00,#f0b45a);--ocsoft:light-dark(#fff2dc,#35270f);
+--ok:light-dark(#3f6b4f,#8fc7a1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:var(--hx);color:var(--hxink);padding:20px max(3vw,16px) 0}
+.top h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:600}
+.top .row{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.top p{margin:6px 0 0;max-width:62ch;color:color-mix(in srgb,var(--hxink) 82%,transparent)}
+.tally{display:flex;gap:18px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.tally b{font-size:24px;font-weight:600;display:block;line-height:1}
+.tally span{font-size:13px;opacity:.85}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav a{color:var(--hxink);text-decoration:none;padding:10px 16px;border-radius:8px 8px 0 0;white-space:nowrap;opacity:.85}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:500}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.case:focus-visible{outline:2px solid var(--eo);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.work{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,400px);gap:0;align-items:start}
+.list{border-right:1px solid var(--line);max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:0}
+.listhead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px;gap:8px}
+.listhead h2{font-size:15px;margin:0;font-weight:600}
+.case{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 16px;cursor:pointer}
+.case:hover{background:var(--panel)}
+.case.on{background:var(--hxsoft);box-shadow:inset 3px 0 0 var(--hx)}
+.case .id{font-weight:500;font-variant-numeric:tabular-nums}
+.case .sp{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pills{display:inline-flex;gap:4px;float:right}
+.pill{font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.p-mismatch{background:var(--eosoft);color:var(--eo)}
+.p-missing{background:var(--ocsoft);color:var(--oc)}
+.p-ok{background:var(--panel);color:var(--ok)}
+.case-col{padding:18px clamp(16px,2.4vw,32px) 40px;border-right:1px solid var(--line)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px 16px;margin-bottom:14px}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:3px}
+input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-height:44px}
+textarea{min-height:150px;resize:vertical;line-height:1.5}
+h2.sec{font-size:17px;margin:22px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--hxsoft);color:var(--ink);border-radius:6px;padding:3px 10px;font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;color:var(--mute);font-size:14px}
+.labs td input,.labs td select{min-height:40px;padding:6px 8px}
+.labs .v{width:9em}.labs .d{width:10.5em}
+.out{opacity:.5}
+.btn{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--hx);color:var(--hxink);border-color:var(--hx)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.x{background:none;border:0;cursor:pointer;color:var(--mute);min-width:40px;min-height:40px;font-size:20px;line-height:1}
+.flags{padding:18px clamp(16px,2vw,24px) 40px;position:sticky;top:0;max-height:100vh;overflow:auto}
+.flags h2{margin:0 0 4px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.verdict{font-size:15px;color:var(--mute);margin:0 0 14px}
+.flag{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--bg)}
+.flag.mismatch{border-color:color-mix(in srgb,var(--eo) 45%,var(--line));background:linear-gradient(var(--eosoft),var(--eosoft)) top/100% 4px no-repeat,var(--bg)}
+.flag.missing{border-color:color-mix(in srgb,var(--oc) 45%,var(--line));background:linear-gradient(var(--ocsoft),var(--ocsoft)) top/100% 4px no-repeat,var(--bg)}
+.flag.ok{padding:8px 14px}
+.fh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.fh b{font-weight:600}
+.fh .rid{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.flag ul{margin:8px 0;padding-left:18px;font-size:14px}
+.flag ul li{margin:2px 0}
+.cmt{background:var(--panel);border-radius:6px;padding:8px 10px;font-size:14px;margin:8px 0}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.acts select{width:auto;min-height:34px;padding:4px 8px;font-size:14px}
+.done{font-size:14px;color:var(--mute)}
+.empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--mute)}
+.wide{padding:20px max(3vw,16px) 48px;max-width:1240px}
+.wide h2{font-size:22px;margin:4px 0 6px;font-weight:600}
+.wide p{max-width:70ch}
+.sign{border-top:1px solid var(--line);padding-top:14px;margin-top:6px}
+.sign .btn{width:100%;min-height:44px}
+.reg{color:var(--ink)}
+details summary{cursor:pointer}
+.qbar{display:flex;gap:8px;margin-top:10px}
+.qbar input{font-size:17px;min-height:48px}
+.qbar .btn{min-height:48px;padding:0 22px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ex{white-space:normal;text-align:left;background:var(--panel);border-color:transparent}
+.radio{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink);margin:0}
+.radio input{width:auto;min-height:0}
+#spec{margin:14px 0 4px}
+.resgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:12px;align-items:start}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr) 3ch 4ch;gap:10px;align-items:center;font-size:14px}
+.bt{background:var(--panel);height:18px;border-radius:3px;overflow:hidden}
+.bt span{display:block;height:100%;background:var(--hx)}
+.bn,.bp{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bp{color:var(--mute)}
+@media(max-width:900px){.resgrid{grid-template-columns:minmax(0,1fr)}}
+.owner{margin:8px 0 0;font-size:15px;font-weight:500;color:var(--hxink)!important}
+.foot p{margin:0 0 6px;max-width:90ch}
+.foot{font-size:13px;color:var(--mute);padding:14px max(3vw,16px);border-top:1px solid var(--line)}
+@media(max-width:1100px){
+.work{grid-template-columns:minmax(0,1fr) minmax(0,380px)}
+.list{grid-column:1/-1;position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.listhead{flex:none;flex-direction:column;align-items:flex-start;justify-content:center}
+.case{flex:none;width:200px;border-bottom:0;border-right:1px solid var(--line);scroll-snap-align:start}
+.case.on{box-shadow:inset 0 -3px 0 var(--hx)}
+}
+@media(max-width:760px){
+.work{grid-template-columns:minmax(0,1fr)}
+.flags{position:static;max-height:none;order:2;border-bottom:1px solid var(--line)}
+.list{order:1}.case-col{order:3;border-right:0}
+.labs th:nth-child(4),.labs td:nth-child(4){display:none}
+}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.flag{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div>
+      <h1>Correlate</h1>
+      <p class="owner">Concept and development by <span class="author">Katia Al-Sawalha</span> · Research prototype, not for clinical use</p>
+      <p>Checks each pathology diagnosis against the patient's lab results before sign-out, and flags mismatches and missing tests. The pathologist decides.</p>
+    </div>
+    <div class="tally" id="tally"></div>
+  </div>
+  <nav aria-label="Views">
+    <a href="#check" data-v="check">Check cases</a>
+    <a href="#rules" data-v="rules">Rule set</a>
+    <a href="#registry" data-v="registry">Registry</a>
+    <a href="#research" data-v="research">Research search</a>
+    <a href="#audit" data-v="audit">Audit log</a>
+  </nav>
+</header>
+
+<main>
+<section class="view" id="v-check">
+  <div class="work">
+    <div class="list" id="list" aria-label="Worklist"></div>
+    <div class="case-col" id="casecol"></div>
+    <aside class="flags" id="flags" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="view wide" id="v-rules">
+  <h2>20 draft rules: 15 from step 1, plus 5 oncology rules</h2>
+  <p>Each rule applies when the report shows its finding, then looks for lab results inside its look-back window before the sign-out date. Cut-offs are drafts awaiting pathologist review; the full wording is in the <a href="https://claude.ai/artifact/MejgSDmPvHeLMvQkFo3tow">step 1 rule set</a>.</p>
+  <div class="scroll"><table class="stack" id="ruletable"></table></div>
+</section>
+
+<section class="view wide" id="v-registry">
+  <h2>Research registry</h2>
+  <p>Each signed-out case is saved here as an anonymised coded record: site and tumour codes (ICD-O-3), coded findings, lab values with LOINC codes, and every flag with the pathologist's decision. Case numbers become salted IDs, ages become 10-year bands, and dates become days before sign-out. The report text is not kept, because it can contain names. In this prototype the registry lives only in this browser; the real one would sit on a hospital server.</p>
+  <div class="tally reg" id="regtally"></div>
+  <div class="acts" style="margin:12px 0"><button class="btn sm pri" id="signall">Sign out all sample cases</button><button class="btn sm" id="csv-records">Copy records CSV</button><button class="btn sm" id="csv-lab_values">Copy lab values CSV</button><button class="btn sm" id="csv-flags">Copy flags CSV</button><button class="btn sm" id="clearreg">Clear registry</button><span class="done" id="regmsg"></span></div>
+  <div class="scroll"><table class="stack" id="regtable"></table></div>
+  <details style="margin-top:18px"><summary>Database schema for the hospital version (schema.sql)</summary><div class="acts" style="margin:8px 0"><button class="btn sm" id="copyschema">Copy SQL</button><span class="done" id="schemamsg"></span></div><pre class="cmt" id="schema" style="overflow-x:auto;font-size:13px"></pre></details>
+</section>
+
+<section class="view wide" id="v-research">
+  <h2>Ask the registry a research question</h2>
+  <form id="qform" class="qbar">
+    <label for="q" class="sr">Research question</label>
+    <input id="q" autocomplete="off" placeholder="e.g. duodenal biopsies with tTG over 10 times the upper limit, grouped by Marsh grade">
+    <button class="btn pri" type="submit">Search</button>
+  </form>
+  <div class="acts" style="margin-top:8px" id="examples"></div>
+  <div class="acts" style="margin-top:10px">
+    <span class="note" style="margin:0">Read the question with:</span>
+    <label class="radio"><input type="radio" name="interp" value="local" checked> Built-in parser (offline)</label>
+    <label class="radio" id="claudeopt" hidden><input type="radio" name="interp" value="claude"> Claude (only the question is sent, never records)</label>
+  </div>
+  <div class="chips" id="spec" aria-live="polite"></div>
+  <div class="resgrid">
+    <div>
+      <div class="tally reg" id="qtally"></div>
+      <div id="groups"></div>
+      <div class="acts" style="margin:14px 0 6px"><button class="btn sm" id="dlcsv">Download CSV</button><button class="btn sm" id="copymethods">Copy methods paragraph</button><span class="done" id="qmsg"></span></div>
+      <p class="cmt" id="methods"></p>
+    </div>
+    <div>
+      <h2 class="sec" style="margin-top:0"><span>Matching records</span><span class="note" id="rowsnote" style="margin:0"></span></h2>
+      <div class="scroll"><table class="stack" id="qrows"></table></div>
+    </div>
+  </div>
+  <div class="acts" style="margin-top:18px;border-top:1px solid var(--line);padding-top:12px"><span class="note" style="margin:0" id="srcnote"></span><button class="btn sm" id="togglecohort"></button></div>
+</section>
+
+<section class="view wide" id="v-audit">
+  <h2>Audit log</h2>
+  <p>Every accept or dismiss decision on a flag is recorded here with its time and reason. In this prototype the log is kept only in this browser.</p>
+  <div class="acts" style="margin:10px 0"><button class="btn sm" id="copylog">Copy log as CSV</button><button class="btn sm" id="clearlog">Clear log</button><span class="done" id="logmsg"></span></div>
+  <div class="scroll"><table class="stack" id="logtable"></table></div>
+</section>
+</main>
+
+<div class="foot">
+  <p><b>Data sources.</b> Every case and record in this prototype is synthetic: written or generated for testing, with no real patient data and no data taken from any hospital or dataset. Reference ranges are sample values. Rule cut-offs are drafted from standard clinical practice and published guidance, and are pending pathologist review. Finding extraction here is keyword matching, standing in for the language model a real version would use.</p>
+  <p><b>Research prototype, not for clinical use.</b> Correlate does not diagnose and must not guide patient care.</p>
+  <p>© 2026 <span class="author">Katia Al-Sawalha</span>. Correlate concept, rule set and software, released under the Apache License 2.0: reuse is allowed only with credit to the original author.</p>
+</div>
+
+<script src="cases.js"></script>
+<script src="engine.js"></script>
+<script src="registry.js"></script>
+<script src="cohort.js"></script>
+<script src="query.js"></script>
+<script>
+{
+const D = window.CorrelateData, E = window.Correlate, G = window.CorrelateRegistry, Q = window.CorrelateQuery, T = D.TESTS;
+const KEY = 'correlate-proto-v1';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const fresh = () => D.CASES.map(c => ({...c, labs: c.labs.map(([code, value, date]) => ({code, value, date}))}));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+
+let S = {cases: fresh(), sel: 0, dec: {}, log: []};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.cases) S = s; } catch (e) {}
+S.reg = S.reg || {}; S.signed = S.signed || {}; if (S.cohort === undefined) S.cohort = true;
+if (!S.salt) { const a = new Uint32Array(4); crypto.getRandomValues(a); S.salt = Array.from(a, x => x.toString(36)).join(''); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const cur = () => S.cases[S.sel] || S.cases[0];
+
+const STATUS = {mismatch: 'Mismatch', missing: 'Missing test', ok: 'Consistent'};
+const REASONS = ['Clinically explained', 'Test done elsewhere', 'Rule not relevant here', 'Will add comment later', 'Other'];
+
+function counts(r) { const n = {mismatch: 0, missing: 0}; r.flags.forEach(f => { if (n[f.status] !== undefined) n[f.status]++; }); return n; }
+
+function renderTally() {
+  let m = 0, x = 0, clean = 0;
+  S.cases.forEach(c => { const n = counts(E.run(c)); m += n.mismatch; x += n.missing; if (!n.mismatch && !n.missing) clean++; });
+  $('tally').innerHTML = [[S.cases.length, 'cases'], [m, 'mismatches'], [x, 'missing tests'], [clean, 'no flags']]
+    .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+}
+
+function renderList() {
+  $('list').innerHTML = `<div class="listhead"><h2>Worklist</h2><button class="btn sm" id="newcase">New case</button></div>` +
+    S.cases.map((c, i) => {
+      const n = counts(E.run(c));
+      const p = (n.mismatch ? `<span class="pill p-mismatch">${n.mismatch}</span>` : '') + (n.missing ? `<span class="pill p-missing">${n.missing}</span>` : '') +
+        (!n.mismatch && !n.missing ? `<span class="pill p-ok">ok</span>` : '');
+      return `<button class="case${i === S.sel ? ' on' : ''}" data-i="${i}"><span class="pills">${p}</span><span class="id">${esc(c.id)}</span><span class="sp">${S.signed[c.id] ? 'Signed out · ' : ''}${esc(c.specimen || c.site)}</span></button>`;
+    }).join('');
+}
+
+function renderCase() {
+  const c = cur();
+  const opts = D.SITES.map(s => `<option${s === c.site ? ' selected' : ''}>${s}</option>`).join('');
+  const testOpts = code => Object.keys(T).map(k => `<option value="${k}"${k === code ? ' selected' : ''}>${esc(T[k][0])}</option>`).join('');
+  const rows = c.labs.map((l, i) => {
+    const t = T[l.code] || [l.code, '', null, null];
+    const days = Math.round((Date.parse(c.signout) - Date.parse(l.date)) / 864e5);
+    const range = t[2] !== null ? `${t[2]}–${t[3]} ${t[1]}` : 'Pos / Neg';
+    return `<tr class="${days < 0 ? 'out' : ''}"><td><select data-k="code" data-i="${i}" aria-label="Test">${testOpts(l.code)}</select></td>
+      <td class="v"><input data-k="value" data-i="${i}" value="${esc(l.value)}" aria-label="Value"></td>
+      <td class="d"><input type="date" data-k="date" data-i="${i}" value="${esc(l.date)}" aria-label="Date"></td>
+      <td class="n">${esc(range)}</td><td class="n">${isNaN(days) ? '' : days < 0 ? 'after sign-out' : days + ' d'}</td>
+      <td><button class="x" data-del="${i}" aria-label="Remove result">×</button></td></tr>`;
+  }).join('');
+  $('casecol').innerHTML = `
+    <div class="meta">
+      <div><label for="f-id">Case</label><input id="f-id" data-f="id" value="${esc(c.id)}"></div>
+      <div><label for="f-site">Site</label><select id="f-site" data-f="site">${opts}</select></div>
+      <div><label for="f-age">Age, sex</label><input id="f-age" data-f="agesex" value="${esc((c.age ?? '') + (c.sex ? ' ' + c.sex : ''))}"></div>
+      <div><label for="f-so">Sign-out date</label><input id="f-so" type="date" data-f="signout" value="${esc(c.signout)}"></div>
+    </div>
+    <label for="f-spec">Specimen</label><input id="f-spec" data-f="specimen" value="${esc(c.specimen)}">
+    <h2 class="sec"><span>Draft report</span></h2>
+    <textarea id="f-rep" data-f="report" aria-label="Draft report text">${esc(c.report)}</textarea>
+    <div class="chips" id="chips"></div>
+    <p class="note">Findings read from the report. Edit the text and the flags update as you type.</p>
+    <h2 class="sec"><span>Lab results on file</span><span class="acts"><button class="btn sm" id="addlab">Add result</button></span></h2>
+    <div class="scroll"><table class="labs"><thead><tr><th>Test</th><th>Value</th><th>Date</th><th style="text-align:right">Ref. range</th><th style="text-align:right">Before sign-out</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="done">No lab results yet. Add one to test a rule.</td></tr>'}</tbody></table></div>
+    <h2 class="sec"><span>Coded record</span></h2>
+    <p class="note" style="margin-top:0">What the registry stores when this case is signed out: no names or case numbers, ages in 10-year bands, dates as days before sign-out, and no report text.</p>
+    <div class="acts" style="margin-top:8px"><button class="btn sm" id="copyrec">Copy record as JSON</button><button class="btn sm" id="reset">Reset all sample cases</button><span class="done" id="recmsg"></span></div>`;
+  renderChips();
+}
+
+function renderChips() {
+  const r = E.run(cur());
+  $('chips').innerHTML = r.findingList.length ? r.findingList.map(f => `<span class="chip">${esc(f)}</span>`).join('') : '<span class="done">No rule-relevant findings recognised yet.</span>';
+}
+
+function renderFlags() {
+  const c = cur(), r = E.run(c), n = counts(r), dec = S.dec[c.id] || {};
+  const verdict = !r.flags.length ? 'No rule applies to this report yet.' :
+    (n.mismatch || n.missing) ? [n.mismatch && `${n.mismatch} mismatch${n.mismatch > 1 ? 'es' : ''}`, n.missing && `${n.missing} missing test${n.missing > 1 ? 's' : ''}`].filter(Boolean).join(' and ') + ' to review before sign-out.'
+    : 'Labs on file are consistent with the report.';
+  $('flags').innerHTML = `<h2>${esc(c.id)}</h2><p class="verdict">${verdict}</p>` +
+    (r.flags.length ? r.flags.map(f => {
+      const d = dec[f.id];
+      if (f.status === 'ok') return `<div class="flag ok"><div class="fh"><b>${esc(f.title)}</b><span class="pill p-ok">${STATUS.ok}</span></div><div class="note" style="margin-top:2px">${esc(f.id)} · ${f.evidence.map(esc).join(' · ')}</div></div>`;
+      const acts = d ? `<span class="done">${d.action === 'accept' ? 'Accepted' : 'Dismissed: ' + esc(d.reason)} · ${esc(d.time.slice(11, 16))}</span><button class="btn sm" data-undo="${f.id}">Undo</button>`
+        : `<button class="btn sm pri" data-acc="${f.id}">Accept</button><button class="btn sm" data-copy="${f.id}">Copy comment</button>
+           <select aria-label="Dismiss reason" data-why="${f.id}"><option value="">Dismiss…</option>${REASONS.map(x => `<option>${x}</option>`).join('')}</select>`;
+      return `<div class="flag ${f.status}"><div class="fh"><b>${esc(f.title)}</b><span class="pill p-${f.status}">${STATUS[f.status]}</span></div>
+        <div class="rid">${esc(f.id)} · ${esc(f.area)} · labs from the last ${f.window} days</div>
+        <ul>${f.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+        <div class="cmt">${esc(f.comment)}</div><div class="acts">${acts}</div></div>`;
+    }).join('') : `<div class="empty">Paste or type a report, choose the site, and add lab results. Flags appear here.</div>`) + signBlock(c, r, dec);
+}
+
+function signBlock(c, r, dec) {
+  const open = r.flags.filter(f => f.status !== 'ok' && !dec[f.id]).length, sg = S.signed[c.id];
+  return `<div class="sign">${sg ? `<p class="done">Signed out ${esc(sg.time.replace('T', ' ').slice(0, 16))}, saved as <a href="#registry">${esc(sg.id)}</a>. Sign out again to update the record.</p>` : ''}
+    ${open ? `<p class="note">${open} flag${open > 1 ? 's' : ''} not reviewed yet; ${open > 1 ? 'they' : 'it'} will be saved as unreviewed.</p>` : ''}
+    <button class="btn pri" id="signout">${sg ? 'Sign out again' : 'Sign out and save record'}</button></div>`;
+}
+
+function renderRegistry() {
+  const recs = Object.values(S.reg);
+  const withM = recs.filter(r => r.flags.some(f => f.status === 'mismatch')).length, withX = recs.filter(r => r.flags.some(f => f.status === 'missing')).length;
+  const tum = recs.filter(r => r.morphology).length, labs = recs.reduce((n, r) => n + r.labs.length, 0);
+  $('regtally').innerHTML = [[recs.length, 'records'], [labs, 'lab values'], [tum, 'coded tumours'], [withM, 'with a mismatch'], [withX, 'with a missing test']]
+    .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  const st = {mismatch: 'p-mismatch', missing: 'p-missing', ok: 'p-ok'};
+  $('regtable').innerHTML = recs.length ? `<thead><tr><th>Record</th><th>Month</th><th>Age, sex</th><th>Site</th><th>ICD-O-3</th><th>Findings</th><th>Flags</th><th>Lab values</th></tr></thead><tbody>` +
+    recs.sort((a, b) => a.signout_month < b.signout_month ? 1 : -1).map(r => `<tr>
+      <td data-l="Record" style="white-space:nowrap">${esc(r.record_id)}</td><td data-l="Month" style="white-space:nowrap">${esc(r.signout_month)}</td>
+      <td data-l="Age, sex" style="white-space:nowrap">${esc(r.age_band || '')} ${esc(r.sex || '')}</td>
+      <td data-l="Site">${esc(r.site)} <span class="note">${esc(r.topography || '')}</span></td>
+      <td data-l="ICD-O-3">${r.morphology ? esc(r.morphology) + ' <span class="note">' + esc(r.morphology_label) + '</span>' : esc(r.morphology_label || '—')}</td>
+      <td data-l="Findings">${r.finding_labels.map(esc).join(', ') || '—'}</td>
+      <td data-l="Flags">${r.flags.filter(f => f.status !== 'ok').map(f => `<span class="pill ${st[f.status]}" title="${esc(f.decision)}">${esc(f.rule)}${f.decision === 'unreviewed' ? '' : ' ✓'}</span>`).join(' ') || '<span class="pill p-ok">none</span>'}</td>
+      <td data-l="Labs"><details><summary>${r.labs.length}</summary><table>${r.labs.map(l => `<tr><td>${esc(l.test_name)}</td><td class="n">${esc(l.value_text)} ${esc(l.unit)}</td><td class="n">${esc(l.interp)}</td><td class="n">${l.loinc ? 'LOINC ' + esc(l.loinc) : 'LOINC to map'}</td><td class="n">${l.days_before_signout} d</td></tr>`).join('')}</table></details></td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="done">No records yet. Sign out a case, or use "Sign out all sample cases".</td></tr></tbody>';
+}
+
+function renderRules() {
+  $('ruletable').innerHTML = `<thead><tr><th>ID</th><th>Area</th><th>Rule</th><th>Look-back</th><th>Sample cases that fire it</th></tr></thead><tbody>` +
+    E.RULES.map(rl => {
+      const hits = S.cases.filter(c => E.run(c).flags.some(f => f.id === rl.id && f.status !== 'ok')).map(c => c.id);
+      return `<tr><td data-l="ID">${rl.id}</td><td data-l="Area">${rl.area}</td><td data-l="Rule">${esc(rl.title)}</td><td data-l="Look-back" style="white-space:nowrap">${rl.window} days</td><td data-l="Fires on">${hits.map(esc).join(', ') || '—'}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+
+function renderLog() {
+  $('logtable').innerHTML = S.log.length ? `<thead><tr><th>Time</th><th>Case</th><th>Rule</th><th>Flag</th><th>Decision</th><th>Reason</th></tr></thead><tbody>` +
+    S.log.slice().reverse().map(e => `<tr><td data-l="Time" style="white-space:nowrap">${esc(e.time.replace('T', ' ').slice(0, 16))}</td><td data-l="Case">${esc(e.case)}</td><td data-l="Rule">${esc(e.rule)}</td><td data-l="Flag">${esc(STATUS[e.status] || e.status)}</td><td data-l="Decision">${esc(e.action)}</td><td data-l="Reason">${esc(e.reason || '')}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="done">No decisions yet. Accept or dismiss a flag on the Check cases view.</td></tr></tbody>';
+}
+
+const stamp = () => { const d = new Date(); return today() + 'T' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') + ':' + String(d.getSeconds()).padStart(2,'0'); };
+function decide(rule, action, reason) {
+  const c = cur(), f = E.run(c).flags.find(x => x.id === rule);
+  const time = stamp();
+  (S.dec[c.id] = S.dec[c.id] || {})[rule] = {action, reason, time};
+  S.log.push({time, case: c.id, rule, status: f ? f.status : '', action: action === 'accept' ? 'Accepted' : action === 'undo' ? 'Undone' : 'Dismissed', reason});
+  if (action === 'undo') delete S.dec[c.id][rule];
+  save(); renderFlags(); renderLog();
+}
+
+function record(c) { return G.build(c, S.dec[c.id], S.salt); }
+function signOut(c) { const r = record(c); S.reg[r.record_id] = r; S.signed[c.id] = {id: r.record_id, time: stamp()}; return r; }
+
+async function copy(text, msgEl, ok) {
+  try { await navigator.clipboard.writeText(text); msgEl.textContent = ok; } catch (e) { msgEl.textContent = 'Copy was blocked by the browser.'; }
+  setTimeout(() => { msgEl.textContent = ''; }, 2500);
+}
+
+function all() { renderTally(); renderList(); renderCase(); renderFlags(); renderRules(); renderLog(); renderRegistry(); search(); }
+
+/* ---------- Step 4: research search ---------- */
+const EXAMPLES = ['Duodenal biopsies in the last three years with tTG over 10 times the upper limit, grouped by Marsh grade', 'Cases with a mismatch, grouped by rule',
+  'Missing tests by site', 'Tumours with a raised marker, grouped by morphology', 'Granulomas without a TB test', 'Benign prostate biopsies with PSA above 10', 'Dismissed flags by rule'];
+let cohortCache = null, lastRes = null, lastSpec = {}, sample = null, downloads = null;
+const records = () => { if (S.cohort && !cohortCache) cohortCache = window.CorrelateCohort.make(400, 7, S.salt); return Object.values(S.reg).concat(S.cohort ? cohortCache : []); };
+$('examples').innerHTML = EXAMPLES.map((q, i) => `<button class="btn sm ex" data-ex="${i}">${esc(q)}</button>`).join('');
+if (!S.q) S.q = EXAMPLES[0];
+$('q').value = S.q;
+
+function showResult(spec, by) {
+  const recs = records(), res = Q.run(spec, recs);
+  lastRes = res; lastSpec = spec;
+  $('spec').innerHTML = (by ? `<span class="note" style="margin:0 6px 0 0">${esc(by)}:</span>` : '') + (Q.describe(spec).map(d => `<span class="chip">${esc(d)}</span>`).join('') || '<span class="done">No filters recognised; showing every record. Try naming a site, test, finding or flag.</span>');
+  const sites = new Set(res.rows.map(r => r.site)).size;
+  $('qtally').innerHTML = [[res.rows.length, 'matching records'], [res.total ? Math.round(100 * res.rows.length / res.total) + '%' : '0%', 'of ' + res.total + ' in registry'], [sites, sites === 1 ? 'site' : 'sites']]
+    .map(([v, l]) => `<div><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+  const max = res.groups ? Math.max(1, ...res.groups.map(g => g.n)) : 1;
+  $('groups').innerHTML = res.groups ? `<h2 class="sec"><span>Summary table</span></h2><div class="bars">` + res.groups.map(g => `<div class="bar"><span class="bk">${esc(g.key)}</span><span class="bt"><span style="width:${(100 * g.n / max).toFixed(1)}%"></span></span><span class="bn">${g.n}</span><span class="bp">${g.pct}%</span></div>`).join('') + `</div><p class="note">Percent of matching records. A record with two flags counts in both rows.</p>` : '<p class="note">Add "grouped by …" (Marsh grade, site, rule, morphology, age, sex, year) for a summary table.</p>';
+  const tests = (spec.labs || []).map(l => l.test);
+  const latest = (r, t) => r.labs.filter(l => l.test === t).sort((a, b) => a.days_before_signout - b.days_before_signout)[0];
+  const st = {mismatch: 'p-mismatch', missing: 'p-missing'};
+  $('rowsnote').textContent = res.rows.length > 100 ? 'First 100 shown; the CSV has all ' + res.rows.length : '';
+  $('qrows').innerHTML = res.rows.length ? `<thead><tr><th>Record</th><th>Month</th><th>Age, sex</th><th>Site / ICD-O-3</th><th>Findings</th>${tests.map(t => `<th style="text-align:right">${esc(T[t][0])}</th>`).join('')}<th>Flags</th></tr></thead><tbody>` +
+    res.rows.slice(0, 100).map(r => `<tr><td data-l="Record" style="white-space:nowrap">${esc(r.record_id)}</td><td data-l="Month" style="white-space:nowrap">${esc(r.signout_month)}</td><td data-l="Age, sex" style="white-space:nowrap">${esc(r.age_band || '')} ${esc(r.sex || '')}</td>
+      <td data-l="Site">${esc(r.site)}${r.morphology ? ' <span class="note">' + esc(r.morphology) + '</span>' : ''}</td><td data-l="Findings">${r.finding_labels.map(esc).join(', ') || '—'}</td>
+      ${tests.map(t => { const l = latest(r, t); return `<td data-l="${esc(T[t][0])}" class="n">${l ? esc(l.value_text) + ' ' + esc(l.interp) : '—'}</td>`; }).join('')}
+      <td data-l="Flags">${r.flags.filter(f => f.status !== 'ok').map(f => `<span class="pill ${st[f.status]}">${esc(f.rule)}</span>`).join(' ') || ''}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="done">No records match. Loosen a filter, or add the synthetic cohort below.</td></tr></tbody>';
+  $('methods').textContent = Q.methods(spec, res, G.RULES_VERSION);
+  const nReg = Object.keys(S.reg).length;
+  $('srcnote').textContent = `Searching ${nReg} signed-out record${nReg === 1 ? '' : 's'}` + (S.cohort ? ' plus 400 synthetic research records (made up, for testing the search).' : '.');
+  $('togglecohort').textContent = S.cohort ? 'Remove synthetic records' : 'Add 400 synthetic records';
+}
+
+function search() { const q = $('q').value; S.q = q; save(); showResult(Q.parse(q), 'Read as'); }
+
+async function searchClaude() {
+  const q = $('q').value; S.q = q; save();
+  $('spec').innerHTML = '<span class="done">Asking Claude to read the question…</span>';
+  const prompt = 'You turn a research question about a pathology-lab registry into a JSON filter. Reply with JSON only, no prose.\n' +
+    'Filter keys (all optional): site[], morphology[] (ICD-O-3 codes), tumour (true = any coded tumour), finding[], labs[] each {test, op: ">"|">="|"<"|"<=", value} or {test, op, uln: multiple of upper limit} or {test, interp: "H"|"L"|"POS"|"NEG"}, ' +
+    'lab_missing[][] (each inner list = none of these tests on file), marker_raised (true), flag_status[] ("mismatch"|"missing"), rule[], decision[] ("accepted"|"dismissed"|"unreviewed"), sex ("M"|"F"), age_min, age_max, since and until ("YYYY-MM"), ' +
+    'group_by ("marsh"|"site"|"morphology"|"age_band"|"sex"|"rule"|"flag_status"|"decision"|"year"|"month").\nToday is ' + today() + '.\nVocabulary: ' + JSON.stringify(Q.vocabulary()) + '\nQuestion: ' + q;
+  try {
+    const out = await sample.json(prompt, {modelTier: 'quick'});
+    showResult(Q.validate(out), 'Read by Claude as');
+  } catch (e) {
+    if (e && (e.code === 'not_granted' || e.code === 'unavailable')) { $('claudeopt').hidden = true; document.querySelector('input[value=local]').checked = true; }
+    showResult(Q.parse(q), (e && e.code === 'rate_limited' ? 'Claude is busy; built-in parser read it as' : 'Claude could not read it; built-in parser read it as'));
+  }
+}
+function live() { renderTally(); renderList(); renderChips(); renderFlags(); renderRules(); save(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.classList.contains('case')) { S.sel = +t.dataset.i; save(); renderList(); renderCase(); renderFlags(); return; }
+  if (t.id === 'newcase') { S.cases.push({id: 'NEW-' + (S.cases.length + 1), site: 'other', signout: today(), specimen: '', report: '', labs: [], age: null, sex: ''}); S.sel = S.cases.length - 1; save(); all(); $('f-rep').focus(); return; }
+  if (t.id === 'addlab') { cur().labs.push({code: 'HB', value: '', date: cur().signout || today()}); save(); renderCase(); live(); return; }
+  if (t.dataset.del !== undefined) { cur().labs.splice(+t.dataset.del, 1); save(); renderCase(); live(); return; }
+  if (t.id === 'reset') { S.cases = fresh(); S.sel = 0; S.dec = {}; S.signed = {}; save(); all(); return; }
+  if (t.id === 'signout') { signOut(cur()); save(); renderList(); renderFlags(); renderRegistry(); return; }
+  if (t.id === 'signall') { S.cases.forEach(signOut); save(); renderList(); renderFlags(); renderRegistry(); $('regmsg').textContent = S.cases.length + ' cases signed out.'; return; }
+  if (t.id === 'clearreg') { S.reg = {}; S.signed = {}; save(); renderList(); renderFlags(); renderRegistry(); return; }
+  if (t.id && t.id.startsWith('csv-')) { const k = t.id.slice(4), rows = G.tables(Object.values(S.reg))[k]; if (!rows.length) { $('regmsg').textContent = 'The registry is empty.'; return; } copy(G.toCsv(rows), $('regmsg'), k.replace('_', ' ') + ' copied as CSV (' + rows.length + ' rows).'); return; }
+  if (t.dataset.ex !== undefined) { $('q').value = EXAMPLES[+t.dataset.ex]; run(); return; }
+  if (t.id === 'togglecohort') { S.cohort = !S.cohort; save(); search(); return; }
+  if (t.id === 'copymethods') { copy($('methods').textContent, $('qmsg'), 'Methods paragraph copied.'); return; }
+  if (t.id === 'dlcsv') { exportCsv(); return; }
+  if (t.id === 'copyschema') { copy($('schema').textContent, $('schemamsg'), 'SQL copied.'); return; }
+  if (t.id === 'copyrec') { copy(JSON.stringify(record(cur()), null, 2), $('recmsg'), 'Record copied.'); return; }
+  if (t.dataset.acc) { decide(t.dataset.acc, 'accept', ''); return; }
+  if (t.dataset.undo) { decide(t.dataset.undo, 'undo', ''); return; }
+  if (t.dataset.copy) { const f = E.run(cur()).flags.find(x => x.id === t.dataset.copy); const m = t.parentElement.appendChild(document.createElement('span')); m.className = 'done'; copy(f.comment, m, 'Copied.'); return; }
+  if (t.id === 'copylog') { const rows = [['time','case','rule','flag','decision','reason']].concat(S.log.map(e => [e.time, e.case, e.rule, e.status, e.action, e.reason || ''])); copy(rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n'), $('logmsg'), 'Log copied as CSV.'); return; }
+  if (t.id === 'clearlog') { S.log = []; save(); renderLog(); return; }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.why) { if (t.value) decide(t.dataset.why, 'dismiss', t.value); return; }
+  if (t.dataset.k === 'code' || t.dataset.k === 'date') { cur().labs[+t.dataset.i][t.dataset.k] = t.value; save(); renderCase(); live(); return; }
+  if (t.dataset.f === 'site' || t.dataset.f === 'signout') { cur()[t.dataset.f] = t.value; save(); renderCase(); live(); }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target, c = cur();
+  if (t.dataset.k === 'value') { c.labs[+t.dataset.i].value = t.value; live(); return; }
+  if (t.dataset.f === 'agesex') { const m = /(\d+)?\s*([MF])?/i.exec(t.value); c.age = m[1] ? +m[1] : null; c.sex = (m[2] || '').toUpperCase(); live(); return; }
+  if (t.dataset.f && t.dataset.f !== 'site' && t.dataset.f !== 'signout') { c[t.dataset.f] = t.value; live(); }
+});
+
+function route() {
+  const v = ['check', 'rules', 'registry', 'research', 'audit'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'check';
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+}
+window.addEventListener('hashchange', route);
+function run() { const c = document.querySelector('input[name=interp]:checked'); if (c && c.value === 'claude' && sample) searchClaude(); else search(); }
+$('qform').addEventListener('submit', e => { e.preventDefault(); run(); });
+async function exportCsv() {
+  if (!lastRes || !lastRes.rows.length) { $('qmsg').textContent = 'Nothing to export.'; return; }
+  const text = Q.csv(lastSpec, lastRes.rows);
+  if (downloads) {
+    try { await downloads.save({filename: 'correlate-cohort.csv', data: text}); $('qmsg').textContent = 'CSV saved (' + lastRes.rows.length + ' rows).'; return; }
+    catch (e) { if (e && e.code === 'declined') { $('qmsg').textContent = 'Download cancelled.'; return; } }
+  }
+  copy(text, $('qmsg'), 'Downloads are unavailable here, so the CSV was copied instead.');
+}
+if (window.claude && window.claude.use) {
+  window.claude.use('sample').then(x => { if (x) { sample = x; $('claudeopt').hidden = false; } }).catch(() => {});
+  window.claude.use('downloads').then(x => { downloads = x; }).catch(() => {});
+}
+route(); all();
+fetch('schema.sql').then(r => r.ok ? r.text() : Promise.reject()).then(t => { $('schema').textContent = t; }).catch(() => { $('schema').textContent = 'schema.sql could not be loaded.'; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you refer to this work, please cite it as below."
+title: "Correlate: pre-sign-out correlation of pathology diagnoses with laboratory results"
+authors:
+  - family-names: "Al-Sawalha"
+    given-names: "Katia"
+version: "0.1.0"
+date-released: "2026-12-04"
+abstract: "Research prototype that checks pathology diagnoses against laboratory results before sign-out, flags mismatches and missing tests, and stores each case as a de-identified coded record searchable in plain English. All data are synthetic."
+keywords: [pathology, laboratory medicine, clinical decision support, digital pathology, research registry]
+license: Apache-2.0
