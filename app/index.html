@@ -104,6 +104,7 @@ details summary{cursor:pointer}
 .ex{white-space:normal;text-align:left;background:var(--panel);border-color:transparent}
 .radio{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink);margin:0}
 .radio input{width:auto;min-height:0}
+.radio[hidden]{display:none}
 #spec{margin:14px 0 4px}
 .resgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:12px;align-items:start}
 .bars{display:grid;gap:6px}
@@ -113,7 +114,7 @@ details summary{cursor:pointer}
 .bn,.bp{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bp{color:var(--mute)}
 @media(max-width:900px){.resgrid{grid-template-columns:minmax(0,1fr)}}
-.owner{margin:8px 0 0;font-size:15px;font-weight:500;color:var(--hxink)!important}
+.owner{max-width:none!important;margin:8px 0 0;font-size:15px;font-weight:500;color:var(--hxink)!important}
 .foot p{margin:0 0 6px;max-width:90ch}
 .foot{font-size:13px;color:var(--mute);padding:14px max(3vw,16px);border-top:1px solid var(--line)}
 @media(max-width:1100px){
